@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a18"><title>匹克球賽｜計分台</title><link rel="stylesheet" href="./styles.css"></head>
+<body><main class="score-shell"><header class="score-header"><div class="brand"><span class="brand-mark">●</span><div><h1>計分台</h1><span class="small muted">COURT / CONTROL</span></div></div><span id="connection" class="connection offline"><i class="dot"></i><span id="connectionText">離線</span></span></header>
+<section id="loginView" class="card auth-card"><div class="eyebrow">SCOREKEEPER ACCESS</div><h2>計分員登入</h2><p class="muted small">使用 Firebase Authentication 的電子郵件與密碼登入。</p><div id="configHint" class="offline-note hide"></div><form id="loginForm"><div class="field"><label for="email">電子郵件</label><input class="input" id="email" name="email" type="email" autocomplete="username" required></div><div class="field"><label for="password">密碼</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div><button class="btn primary" id="loginBtn" type="submit" style="width:100%;min-height:52px">登入</button><div id="loginError" class="auth-error" aria-live="polite"></div></form></section>
+<section id="controlView" class="hide"><div class="score-toolbar"><div><div class="eyebrow">LIVE TOURNAMENT</div><h2 id="eventName" style="margin:4px 0">匹克球賽</h2><span class="small muted" id="signedInAs"></span></div><button class="btn link" id="logoutBtn">登出</button></div>
+<div id="statusMessage" class="offline-note" aria-live="polite"></div>
+<div class="score-toolbar"><div><h2 style="margin:0">比賽管理</h2><p class="small muted" style="margin:5px 0">指定空場地開賽；每個場地同時只能有一場進行中比賽。</p></div><button class="btn" id="resetDemoBtn">重設示範資料</button></div>
+<div id="resetConfirm" class="confirm-box hide"><strong>確定重設示範資料？</strong><p class="small">這會以 4 隊假名、6 場未開始循環賽取代目前賽程，並清空事件和場地。</p><div class="confirm-actions"><button class="btn warn" id="confirmResetBtn">確認重設</button><button class="btn" id="cancelResetBtn">取消</button></div></div>
+<div id="finalControl" class="card hide" style="margin:12px 0"><div class="score-toolbar"><span>六場循環賽已完成，可建立第七場決賽。</span><button class="btn primary" id="createFinalBtn">產生決賽</button></div></div>
+<section id="liveMatches"><h2>進行中的比賽</h2><div id="liveList"></div></section>
+<section style="margin-top:26px"><h2>比賽清單</h2><div id="matchList" class="fixture-list"></div></section>
+</section><footer class="footer"><span>資通四勤 121271008　<strong>林文皓</strong></span><span><a href="https://github.com/WEN5019/pickleball">原始碼</a>　·　v2</span></footer></main>
+<script type="module" src="./score.js"></script></body></html>
+

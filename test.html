@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>匹克球規則測試</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111b19;color:#edf1e7;font:15px/1.65 system-ui,"Noto Sans TC",sans-serif}.wrap{max-width:860px;margin:auto;padding:40px 22px 60px}header{border-bottom:1px solid #34413b;padding-bottom:23px;margin-bottom:24px}.eyebrow{color:#c8e978;font:12px monospace;letter-spacing:.13em}h1{font-size:32px;margin:6px 0}.hint{color:#9aa99f;margin:0}.summary{padding:18px 20px;border:1px solid #35443c;background:#1a2722;border-radius:13px;margin:22px 0;font-weight:700}.summary.ok{border-color:#71883f;color:#d5f38a}.summary.fail{border-color:#b65d4f;color:#ffb09a}.case{padding:15px 17px;border:1px solid #34413b;background:#192521;border-radius:11px;margin:10px 0}.case h2{font-size:15px;margin:0 0 7px;display:flex;gap:10px;align-items:center}.badge{font-size:12px;padding:2px 9px;border-radius:99px;background:#34413b;color:#c7d1c7}.pass .badge{background:#30441d;color:#d5f38a}.fail .badge{background:#4c2722;color:#ffb09a}.detail{margin:4px 0 0;color:#c4cdc3;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.group{color:#c8e978;font:12px monospace;letter-spacing:.1em;margin:25px 0 7px}.foot{margin-top:34px;color:#84948a;font-size:12px}
+</style></head><body><main class="wrap"><header><div class="eyebrow">RULES MODULE · SELF TEST</div><h1>匹克球賽規則測試</h1><p class="hint">載入 rules.js 後自動執行；測試直接檢查計分規則、復原方式、排名和賽程。</p></header><div id="summary" class="summary">測試執行中…</div><div id="results"></div><p class="foot">本頁為規則測試工具，無 Firebase、無外部程式庫。</p></main>
+<script type="module">
+import { action, replay, canApply, describe, standings, roundRobin } from './rules.js';
+const tests=[];
+const eq=(actual,expected)=>JSON.stringify(actual)===JSON.stringify(expected);
+const win=(side)=>Array.from({length:11},()=>action.rallyWon(side));
+function scoreSequence(sides){let events=[];let server=0;let s=replay(events);for(const side of sides){if(server!==side){events.push(action.rallyWon(side));server=side;s=replay(events)}events.push(action.rallyWon(side));s=replay(events)}return events}
+function completed(teams, winner, games){return {teams,state:{ended:true,winner,games:games.map((score,i)=>({score,winner:i===0?winner:1-winner}))}}}
+function test(name,fn,group='規則與狀態'){try{const out=fn();if(out!==true)throw new Error(`條件未成立：${String(out)}`);tests.push({name,ok:true,group})}catch(e){tests.push({name,ok:false,group,expected:'測試條件全部成立',actual:e.message})}}
+test('接球方贏球後，分數不變，發球方標記換到另一邊',()=>{const s=replay([action.rallyWon(1)]);return eq(s.score,[0,0])&&s.servingSide===1},'指定驗收');
+test('發球方贏球才加 1 分',()=>{const s=replay([action.rallyWon(0)]);return eq(s.score,[1,0])&&s.servingSide===0},'指定驗收');
+test('復原一次「換發球」，發球權會回到原來那一方',()=>{const events=[action.rallyWon(1)];const before=replay(events);const after=replay(events.slice(0,-1));return before.servingSide===1&&after.servingSide===0&&eq(after.score,[0,0])},'指定驗收');
+test('一場完整比賽從頭打到結束',()=>{const s=replay([...win(0),...win(1),...win(0)]);return s.ended&&s.winner===0&&s.games.length===3&&s.winMethod==='two-games-to-one'});
+test('結束後不能再計分，並回傳原因',()=>{const s=replay([...win(0),...win(1),...win(0)]);const verdict=canApply(s,action.rallyWon(0));return !verdict.ok&&verdict.reason.includes('已結束')&&eq(s.score,[11,0])});
+test('復原上一步：最後一球已取得的分數會消失',()=>{const events=[action.rallyWon(1),action.rallyWon(1)];const before=replay(events);const after=replay(events.slice(0,-1));return eq(before.score,[0,1])&&eq(after.score,[0,0])&&after.servingSide===1});
+test('復原剛好結束比賽的那一步：比賽回到未結束',()=>{const events=[...win(0),...win(1),...win(0)];const after=replay(events.slice(0,-1));return !after.ended&&after.games.length===2&&after.winner===null});
+test('11 比 10 尚未領先 2 分，不結束該局',()=>{const events=scoreSequence([...Array(10).fill(0),...Array(10).fill(1),0,1]);const s=replay(events);return !s.ended&&s.games.length===0&&eq(s.score,[11,11])});
+test('11 比 9 領先 2 分，結束該局並開始下一局',()=>{const events=scoreSequence([...Array(10).fill(0),...Array(9).fill(1),0]);const s=replay(events);return s.games.length===1&&eq(s.games[0].score,[11,9])&&s.currentGame===2&&eq(s.score,[0,0])});
+test('下一局的先發球方依前一局的開局發球方交替',()=>{const s=replay([action.rallyWon(1),...Array(11).fill(null).flatMap(()=>[action.rallyWon(1)])]);return s.games.length===1&&s.games[0].winner===1&&s.servingSide===1&&s.gameOpeningServer===1});
+test('特殊顯示：觀眾文字標明目前發球方',()=>{const d=describe(replay([action.rallyWon(1)]),['甲隊','乙隊']);return d.servingSide===1&&d.servingText==='現在由 乙隊 發球'&&d.scoreText==='0–0'});
+test('不合法輸入拒絕並回傳原因',()=>{const s=replay([]);const verdict=canApply(s,{type:'rally-won',side:2});return !verdict.ok&&verdict.reason.includes('0 或 1')});
+
+test('排名比序第 1 層：勝場較多者優先',()=>{const rows=standings(['A','B'],[completed(['A','B'],0,[[11,0],[11,0]])]);return rows[0].team==='A'&&rows[0].wins===1&&rows[1].wins===0},'排名比序');
+test('排名比序第 2 層：同勝場比較同分隊伍間的對戰勝場',()=>{const ms=[completed(['A','B'],0,[[11,9],[11,9]]),completed(['A','C'],1,[[9,11],[9,11]]),completed(['B','C'],0,[[11,9],[11,9]]),completed(['A','D'],0,[[11,9],[11,9]]),completed(['B','D'],0,[[11,9],[11,9]]),completed(['C','D'],1,[[11,9],[11,9]])];const rows=standings(['A','B','C','D'],ms);return rows[0].team==='A'&&rows.find(x=>x.team==='A').wins===2&&rows.find(x=>x.team==='B').wins===2&&rows.find(x=>x.team==='A').headToHeadWins===1&&rows.find(x=>x.team==='B').headToHeadWins===0},'排名比序');
+test('排名比序第 3 層：同勝場、同對戰勝場比較總得失分差',()=>{const ms=[completed(['A','B'],0,[[13,11]]),completed(['B','C'],0,[[14,11]]),completed(['C','A'],0,[[13,11]])];const rows=standings(['A','B','C'],ms);return rows[0].team==='B'&&rows[0].pointDifference>rows.find(x=>x.team==='A').pointDifference&&rows.every(x=>x.wins===1&&x.headToHeadWins===1)},'排名比序');
+test('排名比序第 4 層：得失分差相同時比較總得分',()=>{const ms=[completed(['A','B'],0,[[13,11]]),completed(['B','C'],0,[[15,13]]),completed(['C','A'],0,[[17,15]])];const rows=standings(['A','B','C'],ms);return rows[0].team==='C'&&rows.every(x=>x.pointDifference===0)&&rows.every(x=>x.headToHeadWins===1)},'排名比序');
+test('排名比序第 5 層：仍完全相同時維持隊伍輸入順序',()=>{const rows=standings(['B','A'],[]);return rows[0].team==='B'&&rows[0].rank===1},'排名比序');
+test('排名只納入已結束的循環賽',()=>{const rows=standings(['A','B'],[{teams:['A','B'],events:[]}]);return rows.every(x=>x.played===0&&x.wins===0)} ,'排名比序');
+test('四隊單循環產生 6 場，且每一組只對戰一次',()=>{const fixtures=roundRobin(['A','B','C','D']);const pairs=fixtures.map(f=>[...f.teams].sort().join(''));return fixtures.length===6&&new Set(pairs).size===6});
+
+const root=document.querySelector('#results');let lastGroup='';for(const item of tests){if(item.group!==lastGroup){const h=document.createElement('div');h.className='group';h.textContent=item.group.toUpperCase();root.append(h);lastGroup=item.group}const el=document.createElement('section');el.className='case '+(item.ok?'pass':'fail');el.innerHTML=`<h2><span class="badge">${item.ok?'通過':'沒通過'}</span><span></span></h2>`;el.querySelector('h2 span:last-child').textContent=item.name;if(!item.ok){const d=document.createElement('p');d.className='detail';d.textContent=`預期值：${item.expected}\n實際值：${item.actual}`;el.append(d)}root.append(el)}const passed=tests.filter(t=>t.ok).length;const summary=document.querySelector('#summary');summary.className='summary '+(passed===tests.length?'ok':'fail');summary.textContent=`總計 ${tests.length} 項｜通過 ${passed} 項｜沒通過 ${tests.length-passed} 項`;
+</script></body></html>
+

@@ -1,0 +1,14 @@
+{
+  "rules": {
+    ".read": true,
+    ".write": "auth != null",
+    "matches": {
+      "$matchId": {
+        "status": {
+          ".validate": "newData.isString() && (newData.val() === '未開始' || newData.val() === '進行中' || newData.val() === '已結束')"
+        }
+      }
+    }
+  }
+}
+
